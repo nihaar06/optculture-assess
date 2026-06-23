@@ -25,6 +25,11 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import clip
+try:
+    from ultralytics import YOLO
+    DETECTOR = YOLO('yolov8n.pt')
+except Exception:
+    DETECTOR = None
 import faiss
 import numpy as np
 import requests
@@ -592,18 +597,48 @@ def search_products(model, preprocess, index, product_ids,
     if scene_img is None:
         return None, []
 
-    # 1. Embed scene → FAISS search
-    query_vec_1d     = embed_single(model, preprocess, scene_img)
-    query_vec        = query_vec_1d.reshape(1, -1).astype(np.float32)
-    scores, indices  = index.search(query_vec, top_k * 2)
+    # Detect and extract fashion items using YOLO
+    crops = [scene_img]
+    if DETECTOR is not None:
+        try:
+            res = DETECTOR(scene_img, verbose=False)
+            for box in res[0].boxes:
+                cls = int(box.cls[0].item())
+                # COCO classes: 0=person, 24=backpack, 26=handbag, 27=tie, 28=suitcase
+                if cls in [0, 24, 26, 27, 28]:
+                    x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
+                    crop = scene_img.crop((x1, y1, x2, y2))
+                    if crop.width > 20 and crop.height > 20:
+                        crops.append(crop)
+        except Exception as e:
+            print(f"Detection error: {e}")
+
+    # 1. Embed scene and extracted crops → FAISS search
+    query_vecs = []
+    for c_img in crops:
+        query_vecs.append(embed_single(model, preprocess, c_img))
+        
+    all_indices = []
+    all_scores = []
+    for vec in query_vecs:
+        q_vec = vec.reshape(1, -1).astype(np.float32)
+        scores, indices = index.search(q_vec, top_k * 2)
+        all_indices.extend(indices[0])
+        all_scores.extend(scores[0])
+
+    best_scores = {}
+    for idx, score in zip(all_indices, all_scores):
+        if idx >= 0:
+            p_id = product_ids[idx]
+            if p_id not in best_scores or score > best_scores[p_id]:
+                best_scores[p_id] = score
+
+    candidates_raw = [{"id": k, "score": v} for k, v in best_scores.items()]
+    candidates_raw = sorted(candidates_raw, key=lambda x: x["score"], reverse=True)[:top_k * 2]
 
     # 2. Category-aware reranking
-    scene_cat, _ = get_category(model, preprocess, img_vec=query_vec_1d)
-
-    candidates_raw = []
-    for idx, score in zip(indices[0], scores[0]):
-        if idx >= 0:
-            candidates_raw.append({"id": product_ids[idx], "score": score})
+    # Use the original scene embedding (query_vecs[0]) for the overall category
+    scene_cat, _ = get_category(model, preprocess, img_vec=query_vecs[0])
 
     # Parallel fetch and embed
     def fetch_and_embed(c):
@@ -654,7 +689,7 @@ def search_products(model, preprocess, index, product_ids,
         attr_tags = []
         if c["vec"] is not None:
             explanation, attr_tags = generate_explanation(
-                model, preprocess, query_vec_1d, c["vec"], c["score"]
+                model, preprocess, query_vecs[0], c["vec"], c["score"]
             )
             
         results.append({
