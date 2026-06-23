@@ -6,6 +6,12 @@ This repository implements a production-ready end-to-end pipeline covering offli
 
 ---
 
+## Screenshots
+
+*(Add screenshots of the Streamlit web application here. For example, showcase the glassmorphism UI, search results, and detected items.)*
+
+---
+
 ## Architecture & Methodology
 
 The system operates on three core pillars to achieve real-time, highly accurate fashion product discovery without requiring expensive domain-specific model fine-tuning.
