@@ -7,8 +7,11 @@ This repository implements a production-ready end-to-end pipeline covering offli
 ---
 
 ## Screenshots
-
-*(Add screenshots of the Streamlit web application here. For example, showcase the glassmorphism UI, search results, and detected items.)*
+<img width="1920" height="923" alt="image" src="https://github.com/user-attachments/assets/7fac6ba1-9162-4084-850d-34b845fbd41f" />
+<img width="1920" height="919" alt="image" src="https://github.com/user-attachments/assets/86074441-d5f4-4afc-97ef-04571f20e494" />
+<img width="1920" height="924" alt="image" src="https://github.com/user-attachments/assets/68c2100e-a9cc-4161-8790-1983cea352d9" />
+<img width="1900" height="893" alt="image" src="https://github.com/user-attachments/assets/7e0df2fd-c54a-468e-9114-14110e38f9c9" />
+<img width="1920" height="918" alt="image" src="https://github.com/user-attachments/assets/d6803fa8-20ec-41aa-954e-deb472a76ba1" />
 
 ---
 
